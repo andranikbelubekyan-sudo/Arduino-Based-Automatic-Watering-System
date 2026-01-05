@@ -1,0 +1,95 @@
+
+unsigned long seconds_in_day=24*60*60;
+unsigned long seconds_before_run=8*60*60;
+//unsigned long seconds_before_run=8;  // for testing/debug triggering main run soon
+unsigned long seconds_check_run=8;
+unsigned long seconds_one_run=9;
+unsigned long seconds_pause=9;
+unsigned long num_one_runs=1; 
+unsigned long seconds_in_run=num_one_runs*(seconds_one_run+seconds_pause);
+unsigned long seconds_to_next_run=seconds_in_day-seconds_in_run;
+
+#define RELAY_PIN          10
+#define PING_PIN          2
+#define PONG_PIN          A3
+
+#define WATER_MARK       55  // old value 195
+
+int water_sensor_val = 0; 
+
+// Blink LED to indicate error condition occured
+void error_blink()
+{
+  digitalWrite(LED_BUILTIN, LOW);
+  for(int i=0; i<9; ++i){
+    digitalWrite(LED_BUILTIN, HIGH); 
+    delay (200);
+    digitalWrite(LED_BUILTIN, LOW);
+    delay(300);
+  }
+  digitalWrite(LED_BUILTIN, LOW);
+}
+
+bool wait_seconds(unsigned long seconds)
+{
+  delay(1000*seconds);
+}
+
+bool check_water_sensor()
+{
+  digitalWrite(PING_PIN, HIGH);
+  delay(50);
+  water_sensor_val = analogRead(PONG_PIN);  // read the input pin
+  // Serial.println(water_sensor_val);
+  delay(20);
+  digitalWrite(PING_PIN, LOW);
+  if(water_sensor_val>WATER_MARK) {
+    return true;
+  } 
+  return false;
+}
+
+bool is_functional()
+{
+  if(!check_water_sensor()) {
+    return false;
+  }
+  return true;  
+}
+
+void run_pump(int seconds)
+{
+  if (!is_functional()) {
+    error_blink();
+    return;
+  }
+  digitalWrite(LED_BUILTIN, HIGH); // turn the LED on (HIGH is the voltage level)
+  digitalWrite(RELAY_PIN, HIGH);   // turn the pump on
+  wait_seconds(seconds);           // wait for seconds
+  digitalWrite(LED_BUILTIN, LOW);  // LED off 
+  digitalWrite(RELAY_PIN, LOW);    // pump off
+}
+// the setup function runs once when you press reset or power the board
+void setup() {
+  // initialize water sensor pins.
+  pinMode(PING_PIN, OUTPUT);
+  pinMode(PONG_PIN, INPUT);
+  digitalWrite(PING_PIN, LOW);
+  // initialize digital pin LED_BUILTIN and RELAY_PIN as an output.
+  pinMode(LED_BUILTIN, OUTPUT);
+  pinMode(RELAY_PIN, OUTPUT);
+  digitalWrite(RELAY_PIN, LOW);
+  // Test run pump to at reset, visual check of work
+  delay(100);
+  run_pump(seconds_check_run);
+  wait_seconds(seconds_before_run);
+}
+
+// the loop function runs over and over again forever
+void loop() {
+  for(int i=0; i<num_one_runs; ++i) {
+    run_pump(seconds_one_run);
+    wait_seconds(seconds_pause);
+  }
+  wait_seconds(seconds_to_next_run);
+}
